@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scopeLabel=t=>t==='mirror'?'镜像实例管理':'实例管理';
 const viewLabel=t=>t==='mirror'?'镜像实例':'实例';
-const roles={admin:{label:'管理员',all:true,mirror:true},instances:{label:'实例运营',all:true,mirror:false},mirror:{label:'镜像实例运营',all:false,mirror:true},viewer:{label:'模型查看人员',all:false,mirror:false}};
+const roles={admin:{label:'管理员',all:true,mirror:true},instances:{label:'普通管理员',all:true,mirror:false},viewer:{label:'仅查看',all:false,mirror:false}};
 const models=[{id:'example-llm',scope:'仅白名单',count:5,purpose:'通用对话'},{id:'example-chat',scope:'仅白名单',count:3,purpose:'通用对话'},{id:'example-vision',scope:'全部',count:0,purpose:'多模态'},{id:'example-code',scope:'仅白名单',count:2,purpose:'通用对话'}];
 const initial=[
  ['i01','example-llm','example-llm-mirro-traffic-1','mirror','enabled','2026-12-27 16:41:00','2026-12-29 10:12:05'],
@@ -20,15 +20,15 @@ const initial=[
 const KEY='th-instance-separation-v2-explicit-type';
 function loadRows(){try{let x=localStorage.getItem(KEY);if(x){let v=JSON.parse(x);if(Array.isArray(v))return v;}}catch{}return initial.map(x=>({...x}));}
 let rows=loadRows(), role='admin', page='instances', sourceModel='', active='all', modelFilter='', modelPurpose='', editing=null, deleteId=null;
-const allowed=t=>Boolean(roles[role][t]), reachable=()=>allowed('all')||allowed('mirror');
-const preferred=()=>allowed('all')?'all':allowed('mirror')?'mirror':'all';
+const allowed=t=>Boolean(roles[role][t]), reachable=()=>true;
+const preferred=()=>'all';
 // Demo API adapter: omission of instance_type returns all four types, mirror is a single-type filter.
 function listInstances(params={}){const val=String(params.model_id??'').trim().toLowerCase();return rows.filter(r=>(!params.instance_type||r.instance_type===params.instance_type)&&(!val||r.model.toLowerCase()===val));}
-function queryRows(t,q){if(!allowed(t))return [];const params={};if(q)params.model_id=q;if(t==='mirror')params.instance_type='mirror';return listInstances(params);}
+function queryRows(t,q){const params={};if(q)params.model_id=q;if(t==='mirror')params.instance_type='mirror';return listInstances(params);}
 const nonMirrorTypes=['normal','peak','peak_policy'];
 // Read scope is different from write scope: all may view mirror, but only the mirror tab can mutate it.
 function permittedRow(r,t){return !!r&&allowed(t)&&(t==='mirror'?r.instance_type==='mirror':nonMirrorTypes.includes(r.instance_type));}
-function actionsFor(r,t){return permittedRow(r,t)?'<div class="actions"><button class="link" data-edit="'+esc(r.id)+'">更新实例</button><button class="link delete" data-delete="'+esc(r.id)+'">删除实例</button></div>':'<span class="readonly-dash" title="镜像实例请在镜像实例管理中操作" aria-label="仅查看">—</span>';}
+function actionsFor(r,t){return permittedRow(r,t)?'<div class="actions"><button class="link" data-edit="'+esc(r.id)+'">更新实例</button><button class="link delete" data-delete="'+esc(r.id)+'">删除实例</button></div>':'<span class="readonly-dash" title="'+(t==='all'&&r.instance_type==='mirror'?'镜像实例请在镜像实例管理中操作':'仅查看，无编辑权限')+'" aria-label="仅查看">—</span>';}
 function saveRows(){try{localStorage.setItem(KEY,JSON.stringify(rows));}catch{}}
 function time(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
 function toast(s){const el=$('#toast');el.textContent='✓  '+s;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,2600);}
@@ -51,15 +51,15 @@ function renderInstances(){
   const can=allowed(active), entries=queryRows(active,modelFilter);
   $('#main').innerHTML='<h1 class="page-title">实例管理</h1>'+(sourceModel?'<div class="model-context"><button class="context-back" id="backModels">返回模型管理</button><span>|</span><span>当前模型：<strong>'+esc(sourceModel)+'</strong></span></div>':'')+
   '<div class="tabs" role="tablist" aria-label="实例管理视图">'+tabs.map(t=>'<button class="tab '+(t===active?'active':'')+'" role="tab" aria-selected="'+(t===active)+'" data-tab="'+t+'">'+scopeLabel(t)+'</button>').join('')+'</div>'+
-  (can?'<div class="filters"><label for="modelFilter">模型ID</label><input id="modelFilter" value="'+esc(modelFilter)+'" placeholder="请输入模型ID"><button class="primary" id="query">查询</button><button class="secondary" id="reset">重置</button><span class="spacer"></span><button class="primary" id="add">新增实例</button></div>':'')+
-  '<section class="panel" aria-label="'+viewLabel(active)+'列表">'+(!can?empty(true,active):'<div class="table-scroll"><table><thead><tr><th>模型名称</th><th>部署实例名称</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead><tbody>'+entries.map(x=>'<tr><td class="mono">'+esc(x.model)+'</td><td class="mono">'+esc(x.name)+(x.status==='disabled'?'<span class="state-tag">已停用</span>':'')+'</td><td>'+esc(x.created)+'</td><td>'+esc(x.updated)+'</td><td>'+actionsFor(x,active)+'</td></tr>').join('')+'</tbody></table></div>'+(entries.length?'<div class="status-line">共 '+entries.length+' 条</div>':empty(false,active)))+'</section>';
+  ('<div class="filters"><label for="modelFilter">模型ID</label><input id="modelFilter" value="'+esc(modelFilter)+'" placeholder="请输入模型ID"><button class="primary" id="query">查询</button><button class="secondary" id="reset">重置</button><span class="spacer"></span>'+(can?'<button class="primary" id="add">新增实例</button>':'')+'</div>')+(!can?'<div class="permission-note" role="status">'+(active==='mirror'?'你没有镜像实例编辑权限':'你没有实例编辑权限')+'</div>':'')+
+  '<section class="panel" aria-label="'+viewLabel(active)+'列表">'+('<div class="table-scroll"><table><thead><tr><th>模型名称</th><th>部署实例名称</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead><tbody>'+entries.map(x=>'<tr><td class="mono">'+esc(x.model)+'</td><td class="mono">'+esc(x.name)+(x.status==='disabled'?'<span class="state-tag">已停用</span>':'')+'</td><td>'+esc(x.created)+'</td><td>'+esc(x.updated)+'</td><td>'+actionsFor(x,active)+'</td></tr>').join('')+'</tbody></table></div>'+(entries.length?'<div class="status-line">共 '+entries.length+' 条</div>':empty(false,active)))+'</section>';
   $$('[data-tab]').forEach(b=>b.onclick=()=>{active=b.dataset.tab;renderInstances();});
   if(sourceModel)$('#backModels').onclick=goModels;
-  if(can){
+  {
     const runQuery=()=>{modelFilter=$('#modelFilter').value.trim();renderInstances();};
     $('#query').onclick=runQuery;$('#modelFilter').onkeydown=e=>{if(e.key==='Enter')runQuery();};
     $('#reset').onclick=()=>{modelFilter=sourceModel;renderInstances();};
-    $('#add').onclick=()=>openEditor(null);
+    if(can)$('#add').onclick=()=>openEditor(null);
     $$('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
     $$('[data-delete]').forEach(b=>b.onclick=()=>openDelete(b.dataset.delete));
   }
