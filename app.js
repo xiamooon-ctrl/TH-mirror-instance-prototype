@@ -1,9 +1,9 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const scopeLabel=t=>t==='mirror'?'镜像实例管理':'实例管理';
+const scopeLabel=t=>t==='mirror'?'镜像管理':'实例管理';
 const viewLabel=t=>t==='mirror'?'镜像实例':'实例';
-const roles={admin:{label:'管理员',all:true,mirror:true},instances:{label:'普通管理员',all:true,mirror:false},viewer:{label:'仅查看',all:false,mirror:false}};
+const roles={admin:{label:'管理员',all:true,mirror:true},instances:{label:'普通管理员',all:false,mirror:true},viewer:{label:'仅查看',all:false,mirror:false}};
 const models=[{id:'example-llm',scope:'仅白名单',count:5,purpose:'通用对话'},{id:'example-chat',scope:'仅白名单',count:3,purpose:'通用对话'},{id:'example-vision',scope:'全部',count:0,purpose:'多模态'},{id:'example-code',scope:'仅白名单',count:2,purpose:'通用对话'}];
 const initial=[
  ['i01','example-llm','example-llm-mirro-traffic-1','mirror','enabled','2026-12-27 16:41:00','2026-12-29 10:12:05'],
@@ -21,39 +21,35 @@ const KEY='th-instance-separation-v2-explicit-type';
 function loadRows(){try{let x=localStorage.getItem(KEY);if(x){let v=JSON.parse(x);if(Array.isArray(v))return v;}}catch{}return initial.map(x=>({...x}));}
 let rows=loadRows(), role='admin', page='instances', sourceModel='', active='all', modelFilter='', modelPurpose='', editing=null, deleteId=null;
 const allowed=t=>Boolean(roles[role][t]), reachable=()=>true;
-const preferred=()=>'all';
+
 // Demo API adapter: omission of instance_type returns all four types, mirror is a single-type filter.
 function listInstances(params={}){const val=String(params.model_id??'').trim().toLowerCase();return rows.filter(r=>(!params.instance_type||r.instance_type===params.instance_type)&&(!val||r.model.toLowerCase()===val));}
 function queryRows(t,q){const params={};if(q)params.model_id=q;if(t==='mirror')params.instance_type='mirror';return listInstances(params);}
 const nonMirrorTypes=['normal','peak','peak_policy'];
-// Read scope is different from write scope: all may view mirror, but only the mirror tab can mutate it.
+// Read scope is different from write scope: all may view mirror, but only the mirror page can mutate it.
 function permittedRow(r,t){return !!r&&allowed(t)&&(t==='mirror'?r.instance_type==='mirror':nonMirrorTypes.includes(r.instance_type));}
-function actionsFor(r,t){return permittedRow(r,t)?'<div class="actions"><button class="link" data-edit="'+esc(r.id)+'">更新实例</button><button class="link delete" data-delete="'+esc(r.id)+'">删除实例</button></div>':'<span class="readonly-dash" title="'+(t==='all'&&r.instance_type==='mirror'?'镜像实例请在镜像实例管理中操作':'仅查看，无编辑权限')+'" aria-label="仅查看">—</span>';}
+function actionsFor(r,t){return permittedRow(r,t)?'<div class="actions"><button class="link" data-edit="'+esc(r.id)+'">更新实例</button><button class="link delete" data-delete="'+esc(r.id)+'">删除实例</button></div>':'<span class="readonly-dash" title="'+(t==='all'&&r.instance_type==='mirror'?'镜像实例请在镜像管理中操作':'仅查看，无编辑权限')+'" aria-label="仅查看">—</span>';}
 function saveRows(){try{localStorage.setItem(KEY,JSON.stringify(rows));}catch{}}
 function time(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
 function toast(s){const el=$('#toast');el.textContent='✓  '+s;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,2600);}
-function setRoute(){const route=page==='models'?'#models':'#instances'+(sourceModel?'?model_id='+encodeURIComponent(sourceModel):'');if(location.hash!==route)history.replaceState(null,'',route);}
+function setRoute(){const route=page==='models'?'#models':(active==='mirror'?'#mirror':'#instances')+(sourceModel?'?model_id='+encodeURIComponent(sourceModel):'');if(location.hash!==route)history.replaceState(null,'',route);}
 function goModels(){page='models';sourceModel='';modelFilter='';modelPurpose='';setRoute();render();}
-function goInstances(model=''){if(!model&&!reachable()){goModels();return;}page='instances';sourceModel=model;modelFilter=model;active=preferred();setRoute();render();}
-function setRole(r){if(!roles[r])return;role=r;$('#roleMenu').hidden=true;$('#roleButton').setAttribute('aria-expanded','false');if($('#editor').open)$('#editor').close();if($('#deleteDialog').open)$('#deleteDialog').close();editing=deleteId=null;if(page==='instances'&&!sourceModel&&!reachable()){goModels();return;}if(page==='instances')active=preferred();render();}
-function render(){const cfg=roles[role];$('#roleName').textContent=cfg.label;$('#sideRole').textContent=cfg.label;$('#instanceNav').hidden=!reachable();$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$$('[data-role]').forEach(b=>b.classList.toggle('selected',b.dataset.role===role));$('#crumb').innerHTML='模型管理 / <span>'+(page==='models'?'模型管理':'实例管理')+'</span>';page==='models'?renderModels():renderInstances();}
+function goInstances(model='',scope='all'){page='instances';sourceModel=model;modelFilter=model;active=scope==='mirror'?'mirror':'all';setRoute();render();}
+function setRole(r){if(!roles[r])return;role=r;$('#roleMenu').hidden=true;$('#roleButton').setAttribute('aria-expanded','false');if($('#editor').open)$('#editor').close();if($('#deleteDialog').open)$('#deleteDialog').close();editing=deleteId=null;if(page==='instances'&&!sourceModel&&!reachable()){goModels();return;}render();}
+function render(){const cfg=roles[role];$('#roleName').textContent=cfg.label;$('#sideRole').textContent=cfg.label;$('#instanceNav').hidden=!reachable();$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===(page==='instances'&&active==='mirror'?'mirror':page)));$$('[data-role]').forEach(b=>b.classList.toggle('selected',b.dataset.role===role));$('#crumb').innerHTML='模型管理 / <span>'+(page==='models'?'模型管理':scopeLabel(active))+'</span>';page==='models'?renderModels():renderInstances();}
 const lockIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="9" y="20" width="30" height="23" rx="5"/><path d="M15 20v-7a9 9 0 0 1 18 0v7M24 29v6"/></svg>';
 const boxIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="6" width="32" height="36" rx="4"/><path d="M14 15h20M14 23h20M14 31h13"/></svg>';
 const empty=(denied,t)=>'<div class="empty">'+(denied?lockIcon:boxIcon)+'<h3>'+(denied?(t==='mirror'?'你没有镜像实例编辑权限':'你没有查看实例的权限'):'暂无数据')+'</h3><p>'+(denied?'如需查看，请联系管理员开通权限。':'当前筛选条件下没有实例。')+'</p></div>';
 function renderModels(){
   const filtered=models.filter(x=>!modelPurpose||x.purpose===modelPurpose);
-  $('#main').innerHTML='<h1 class="page-title">模型管理</h1><div class="filters"><label for="purpose">模型用途</label><select id="purpose"><option value="">请输入模型用途</option><option>通用对话</option><option>多模态</option></select><button class="primary" id="modelQuery">查询</button><button class="secondary" id="modelReset">重置</button></div><section class="panel"><div class="table-scroll"><table><thead><tr><th>模型名称</th><th>可见账户范围</th><th>白名单账户数</th><th>操作</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.scope)+'</td><td>'+x.count+'</td><td><div class="actions"><span class="model-caption">配置权限</span><span class="model-caption">配置策略</span><button class="link" data-view="'+esc(x.id)+'">查看实例</button></div></td></tr>').join('')+'</tbody></table></div></section>';
-  $('#purpose').value=modelPurpose;$('#modelQuery').onclick=()=>{modelPurpose=$('#purpose').value;renderModels();};$('#modelReset').onclick=()=>{modelPurpose='';renderModels();};$$('[data-view]').forEach(b=>b.onclick=()=>goInstances(b.dataset.view));
+  $('#main').innerHTML='<h1 class="page-title">模型管理</h1><div class="filters"><label for="purpose">模型用途</label><select id="purpose"><option value="">请输入模型用途</option><option>通用对话</option><option>多模态</option></select><button class="primary" id="modelQuery">查询</button><button class="secondary" id="modelReset">重置</button></div><section class="panel"><div class="table-scroll"><table><thead><tr><th>模型名称</th><th>可见账户范围</th><th>白名单账户数</th><th>操作</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.scope)+'</td><td>'+x.count+'</td><td><div class="actions"><span class="model-caption">配置权限</span><span class="model-caption">配置策略</span><button class="link" data-view="'+esc(x.id)+'">查看实例</button><button class="link" data-mirror-view="'+esc(x.id)+'">查看镜像</button></div></td></tr>').join('')+'</tbody></table></div></section>';
+  $('#purpose').value=modelPurpose;$('#modelQuery').onclick=()=>{modelPurpose=$('#purpose').value;renderModels();};$('#modelReset').onclick=()=>{modelPurpose='';renderModels();};$$('[data-view]').forEach(b=>b.onclick=()=>goInstances(b.dataset.view));$$('[data-mirror-view]').forEach(b=>b.onclick=()=>goInstances(b.dataset.mirrorView,'mirror'));
 }
 function renderInstances(){
-  const tabs=['all','mirror'];
-  if(!tabs.includes(active))active=tabs[0]||'all';
   const can=allowed(active), entries=queryRows(active,modelFilter);
-  $('#main').innerHTML='<h1 class="page-title">实例管理</h1>'+(sourceModel?'<div class="model-context"><button class="context-back" id="backModels">返回模型管理</button><span>|</span><span>当前模型：<strong>'+esc(sourceModel)+'</strong></span></div>':'')+
-  '<div class="tabs" role="tablist" aria-label="实例管理视图">'+tabs.map(t=>'<button class="tab '+(t===active?'active':'')+'" role="tab" aria-selected="'+(t===active)+'" data-tab="'+t+'">'+scopeLabel(t)+'</button>').join('')+'</div>'+
+  $('#main').innerHTML='<h1 class="page-title">'+scopeLabel(active)+'</h1>'+(sourceModel?'<div class="model-context"><button class="context-back" id="backModels">返回模型管理</button><span>|</span><span>当前模型：<strong>'+esc(sourceModel)+'</strong></span></div>':'')+
   ('<div class="filters"><label for="modelFilter">模型ID</label><input id="modelFilter" value="'+esc(modelFilter)+'" placeholder="请输入模型ID"><button class="primary" id="query">查询</button><button class="secondary" id="reset">重置</button><span class="spacer"></span>'+(can?'<button class="primary" id="add">新增实例</button>':'')+'</div>')+
   '<section class="panel" aria-label="'+viewLabel(active)+'列表">'+('<div class="table-scroll"><table><thead><tr><th>模型名称</th><th>部署实例名称</th><th>创建时间</th><th>更新时间</th><th>操作</th></tr></thead><tbody>'+entries.map(x=>'<tr><td class="mono">'+esc(x.model)+'</td><td class="mono">'+esc(x.name)+(x.status==='disabled'?'<span class="state-tag">已停用</span>':'')+'</td><td>'+esc(x.created)+'</td><td>'+esc(x.updated)+'</td><td>'+actionsFor(x,active)+'</td></tr>').join('')+'</tbody></table></div>'+(entries.length?'<div class="status-line">共 '+entries.length+' 条</div>':empty(false,active)))+'</section>';
-  $$('[data-tab]').forEach(b=>b.onclick=()=>{active=b.dataset.tab;renderInstances();});
   if(sourceModel)$('#backModels').onclick=goModels;
   {
     const runQuery=()=>{modelFilter=$('#modelFilter').value.trim();renderInstances();};
@@ -97,7 +93,7 @@ $('#editor').addEventListener('close',()=>editing=null);$('#deleteDialog').addEv
 $('#roleButton').onclick=()=>{let menu=$('#roleMenu');menu.hidden=!menu.hidden;$('#roleButton').setAttribute('aria-expanded',String(!menu.hidden));};
 $$('[data-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.role));
 document.addEventListener('click',e=>{if(!e.target.closest('.account')){$('#roleMenu').hidden=true;$('#roleButton').setAttribute('aria-expanded','false');}});
-$$('[data-page]').forEach(b=>b.onclick=()=>{if(b.dataset.page==='models')goModels();else goInstances();$('#sidebar').classList.remove('mobile-open');});
+$$('[data-page]').forEach(b=>b.onclick=()=>{if(b.dataset.page==='models')goModels();else goInstances('',b.dataset.page==='mirror'?'mirror':'all');$('#sidebar').classList.remove('mobile-open');});
 $('#sidebarToggle').onclick=()=>{if(innerWidth<=650)$('#sidebar').classList.toggle('mobile-open');else document.body.classList.toggle('collapsed');};
 $('#modelOptions').innerHTML=models.map(x=>'<option value="'+esc(x.id)+'"></option>').join('');
-if(location.hash==='#models')goModels();else {const m=new URLSearchParams(location.hash.split('?')[1]||'').get('model_id');goInstances(models.some(x=>x.id===m)?m:'');}
+if(location.hash==='#models')goModels();else {const m=new URLSearchParams(location.hash.split('?')[1]||'').get('model_id');goInstances(models.some(x=>x.id===m)?m:'',location.hash.startsWith('#mirror')?'mirror':'all');}
