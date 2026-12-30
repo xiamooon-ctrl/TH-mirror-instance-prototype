@@ -39,14 +39,14 @@ function setRole(r){if(!roles[r])return;role=r;$('#roleMenu').hidden=true;$('#ro
 function render(){const cfg=roles[role];$('#roleName').textContent=cfg.label;$('#sideRole').textContent=cfg.label;$('#instanceNav').hidden=!reachable();$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$$('[data-role]').forEach(b=>b.classList.toggle('selected',b.dataset.role===role));$('#crumb').innerHTML='模型管理 / <span>'+(page==='models'?'模型管理':'实例管理')+'</span>';page==='models'?renderModels():renderInstances();}
 const lockIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="9" y="20" width="30" height="23" rx="5"/><path d="M15 20v-7a9 9 0 0 1 18 0v7M24 29v6"/></svg>';
 const boxIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="6" width="32" height="36" rx="4"/><path d="M14 15h20M14 23h20M14 31h13"/></svg>';
-const empty=(denied,t)=>'<div class="empty">'+(denied?lockIcon:boxIcon)+'<h3>'+(denied?'你没有查看'+viewLabel(t)+'的权限':'暂无数据')+'</h3><p>'+(denied?'如需查看，请联系管理员开通权限。':'当前筛选条件下没有实例。')+'</p></div>';
+const empty=(denied,t)=>'<div class="empty">'+(denied?lockIcon:boxIcon)+'<h3>'+(denied?(t==='mirror'?'你没有镜像实例编辑权限':'你没有查看实例的权限'):'暂无数据')+'</h3><p>'+(denied?'如需查看，请联系管理员开通权限。':'当前筛选条件下没有实例。')+'</p></div>';
 function renderModels(){
   const filtered=models.filter(x=>!modelPurpose||x.purpose===modelPurpose);
   $('#main').innerHTML='<h1 class="page-title">模型管理</h1><div class="filters"><label for="purpose">模型用途</label><select id="purpose"><option value="">请输入模型用途</option><option>通用对话</option><option>多模态</option></select><button class="primary" id="modelQuery">查询</button><button class="secondary" id="modelReset">重置</button></div><section class="panel"><div class="table-scroll"><table><thead><tr><th>模型名称</th><th>可见账户范围</th><th>白名单账户数</th><th>操作</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.scope)+'</td><td>'+x.count+'</td><td><div class="actions"><span class="model-caption">配置权限</span><span class="model-caption">配置策略</span><button class="link" data-view="'+esc(x.id)+'">查看实例</button></div></td></tr>').join('')+'</tbody></table></div></section>';
   $('#purpose').value=modelPurpose;$('#modelQuery').onclick=()=>{modelPurpose=$('#purpose').value;renderModels();};$('#modelReset').onclick=()=>{modelPurpose='';renderModels();};$$('[data-view]').forEach(b=>b.onclick=()=>goInstances(b.dataset.view));
 }
 function renderInstances(){
-  const tabs=(sourceModel?['all','mirror']:['all','mirror'].filter(allowed));
+  const tabs=['all','mirror'];
   if(!tabs.includes(active))active=tabs[0]||'all';
   const can=allowed(active), entries=queryRows(active,modelFilter);
   $('#main').innerHTML='<h1 class="page-title">实例管理</h1>'+(sourceModel?'<div class="model-context"><button class="context-back" id="backModels">返回模型管理</button><span>|</span><span>当前模型：<strong>'+esc(sourceModel)+'</strong></span></div>':'')+
