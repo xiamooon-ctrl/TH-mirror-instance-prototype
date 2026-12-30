@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scopeLabel=t=>t==='mirror'?'镜像管理':'实例管理';
 const viewLabel=t=>t==='mirror'?'镜像实例':'实例';
-const roles={admin:{label:'管理员',all:true,mirror:true},instances:{label:'普通管理员',all:false,mirror:true},viewer:{label:'仅查看',all:false,mirror:false}};
+const roles={admin:{label:'最高管理员',all:true,mirror:true},instances:{label:'普通管理员',all:false,mirror:true},viewer:{label:'仅查看',all:false,mirror:false}};
 const models=[{id:'example-llm',scope:'仅白名单',count:5,purpose:'通用对话'},{id:'example-chat',scope:'仅白名单',count:3,purpose:'通用对话'},{id:'example-vision',scope:'全部',count:0,purpose:'多模态'},{id:'example-code',scope:'仅白名单',count:2,purpose:'通用对话'}];
 const initial=[
  ['i01','example-llm','example-llm-mirro-traffic-1','mirror','enabled','2026-12-27 16:41:00','2026-12-29 10:12:05'],
